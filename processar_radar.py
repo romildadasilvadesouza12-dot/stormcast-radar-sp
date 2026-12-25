@@ -6,43 +6,22 @@ import requests
 from PIL import Image
 from io import BytesIO
 
+# Coordenadas geográficas exatas de cobertura do Radar Ponte Nova - Salesópolis/SP (240 km)
 BOUNDS_PONTE_NOVA = [[-25.75, -48.32], [-21.43, -43.62]]
 
 DOMINIO_SAISP = ".".join(["www", "saisp", "br"])
-BASE_SAISP = "https://" + DOMINIO_SAISP
+URL_PROCESSO = "https://" + DOMINIO_SAISP + "/geral/processo.jsp?USERID=Publico&PRODUTO=611&"
 
 def buscar_url_imagem_p611(headers):
-    endpoints = [
-        BASE_SAISP + "/produtos_publicos/index.php?produto=P611",
-        BASE_SAISP + "/estaticos/sitenovo/produtos_publicos.html",
-        BASE_SAISP + "/produtos_publicos/"
-    ]
     padrao = re.compile(r'https://saisp-temp\.s3\.amazonaws\.com/temp-images/saisp_img_P611_[A-Za-z0-9_]+\.png')
-
-    for ep in endpoints:
-        try:
-            r = requests.get(ep, headers=headers, timeout=15)
-            if r.status_code == 200:
-                achados = padrao.findall(r.text)
-                if achados:
-                    return achados[-1]
-        except Exception:
-            continue
-
     try:
-        r_post = requests.post(
-            BASE_SAISP + "/produtos_publicos/ajax_produto.php",
-            data={"produto": "P611", "tipo": "mapa", "periodo": "ultima"},
-            headers=headers,
-            timeout=15
-        )
-        if r_post.status_code == 200:
-            achados = padrao.findall(r_post.text)
+        r = requests.get(URL_PROCESSO, headers=headers, timeout=20)
+        if r.status_code == 200:
+            achados = padrao.findall(r.text)
             if achados:
                 return achados[-1]
     except Exception:
         pass
-
     return None
 
 def limpar_fundo_radar(img_bytes):
@@ -53,11 +32,16 @@ def limpar_fundo_radar(img_bytes):
     for y in range(altura):
         for x in range(largura):
             r, g, b, a = pixels[x, y]
+            # Remove cabeçalho superior (faixa azul/cinza do SAISP) e legenda esquerda
+            if y < int(altura * 0.11) or x < int(largura * 0.18):
+                pixels[x, y] = (0, 0, 0, 0)
+                continue
+
             max_c = max(r, g, b)
             min_c = min(r, g, b)
             saturacao = max_c - min_c
-            # Remove o fundo branco/cinza/preto e linhas neutras do mapa do SAISP
-            if saturacao < 32 or (r > 215 and g > 215 and b > 215) or (r < 45 and g < 45 and b < 45):
+            # Remove fundo bege/branco/cinza/preto e linhas neutras do mapa base
+            if saturacao < 32 or (r > 210 and g > 205 and b > 195) or (r < 45 and g < 45 and b < 45):
                 pixels[x, y] = (0, 0, 0, 0)
             else:
                 pixels[x, y] = (r, g, b, 230)
@@ -67,7 +51,7 @@ def main():
     os.makedirs("saida", exist_ok=True)
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Referer": BASE_SAISP + "/"
+        "Referer": "https://" + DOMINIO_SAISP + "/"
     }
 
     url_png = buscar_url_imagem_p611(headers)
@@ -75,7 +59,7 @@ def main():
 
     if url_png:
         try:
-            resp = requests.get(url_png, headers=headers, timeout=15)
+            resp = requests.get(url_png, headers=headers, timeout=20)
             if resp.status_code == 200 and len(resp.content) > 2000:
                 img_limpa = limpar_fundo_radar(resp.content)
                 img_limpa.save("saida/ponte_nova.png", "PNG")
