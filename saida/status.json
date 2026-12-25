@@ -1,5 +1,5 @@
 {
-  "atualizado_em": "2026-12-25T14:57:19.553117+00:00",
+  "atualizado_em": "2026-12-25T15:18:51.199441+00:00",
   "radar": "Ponte Nova - Salesopolis/SP (DAEE/SAISP P611)",
   "bounds": [
     [
@@ -12,7 +12,7 @@
     ]
   ],
   "url_origem": null,
-  "debug": "SAISP -=- Sistema de Alerta a Inundações do Estado de São Paulo | erro_clique: Locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for get_by_text(\"Radar CAPPI\").first\n    - locator resolve",
+  "debug": "clicou_produtos | clicou_cappi | ",
   "imagem": null,
   "status": "aguardando_imagem"
 }
