@@ -9,29 +9,36 @@ from playwright.sync_api import sync_playwright
 BOUNDS_PONTE_NOVA = [[-25.75, -48.32], [-21.43, -43.62]]
 
 DOMINIO_SAISP = ".".join(["www", "saisp", "br"])
-URL_PROCESSO = "https://" + DOMINIO_SAISP + "/geral/processo.jsp?USERID=Publico&PRODUTO=611&"
+BASE_SAISP = "https://" + DOMINIO_SAISP
+URL_ENTRADA = BASE_SAISP + "/produtos_publicos/"
+URL_PROCESSO = BASE_SAISP + "/geral/processo.jsp?USERID=Publico&PRODUTO=611&"
 
 def capturar_url_imagem_real():
     url_encontrada = None
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        )
+        page = context.new_page()
 
         def interceptar_resposta(response):
             nonlocal url_encontrada
             u = response.url
-            if "saisp-temp" in u and "P611" in u and u.endswith(".png"):
+            if "saisp-temp" in u and u.endswith(".png"):
                 url_encontrada = u
 
         page.on("response", interceptar_resposta)
+        page.goto(URL_ENTRADA, wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(2000)
         page.goto(URL_PROCESSO, wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(4000)
 
         if not url_encontrada:
             imgs = page.locator("img").all()
             for img in imgs:
                 src = img.get_attribute("src") or ""
-                if "P611" in src and ".png" in src:
+                if "saisp-temp" in src and ".png" in src:
                     url_encontrada = src
                     break
 
