@@ -6,7 +6,6 @@ import requests
 from PIL import Image
 from io import BytesIO
 
-# Coordenadas geográficas exatas de cobertura do Radar Ponte Nova - Salesópolis/SP (240 km)
 BOUNDS_PONTE_NOVA = [[-25.75, -48.32], [-21.43, -43.62]]
 
 DOMINIO_SAISP = ".".join(["www", "saisp", "br"])
@@ -32,7 +31,6 @@ def limpar_fundo_radar(img_bytes):
     for y in range(altura):
         for x in range(largura):
             r, g, b, a = pixels[x, y]
-            # Remove cabeçalho superior (faixa azul/cinza do SAISP) e legenda esquerda
             if y < int(altura * 0.11) or x < int(largura * 0.18):
                 pixels[x, y] = (0, 0, 0, 0)
                 continue
@@ -40,7 +38,6 @@ def limpar_fundo_radar(img_bytes):
             max_c = max(r, g, b)
             min_c = min(r, g, b)
             saturacao = max_c - min_c
-            # Remove fundo bege/branco/cinza/preto e linhas neutras do mapa base
             if saturacao < 32 or (r > 210 and g > 205 and b > 195) or (r < 45 and g < 45 and b < 45):
                 pixels[x, y] = (0, 0, 0, 0)
             else:
