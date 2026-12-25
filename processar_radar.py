@@ -10,10 +10,11 @@ BOUNDS_PONTE_NOVA = [[-25.75, -48.32], [-21.43, -43.62]]
 
 DOMINIO_SAISP = ".".join(["www", "saisp", "br"])
 BASE_SAISP = "https://" + DOMINIO_SAISP
+URL_PROCESSO = BASE_SAISP + "/geral/processo.jsp?USERID=Publico&PRODUTO=611&"
 
 def capturar_url_imagem_real():
     url_encontrada = None
-    info_debug = ""
+    todas_urls_png = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -25,67 +26,49 @@ def capturar_url_imagem_real():
         def interceptar_resposta(response):
             nonlocal url_encontrada
             u = response.url
-            if ("saisp-temp" in u or "saisp_img_P611" in u) and ".png" in u:
-                url_encontrada = u
+            if u.lower().endswith(".png") or "saisp-temp" in u or "temp-images" in u:
+                todas_urls_png.append(u)
+                if "saisp-temp" in u or "P611" in u or "temp-images" in u:
+                    url_encontrada = u
 
         context.on("response", interceptar_resposta)
-        page.goto(BASE_SAISP + "/", wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(2000)
+        # 1. Abre a home para pegar sessão válida
+        page.goto(BASE_SAISP + "/", wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(1500)
+        # 2. Vai direto para o processo público do produto 611 (Radar CAPPI)
+        page.goto(URL_PROCESSO, wait_until="networkidle", timeout=30000)
+        page.wait_for_timeout(5000)
 
+        # Se houver botão "Mapa" ou "Gerar" ou "Visualizar", clica nele
         for frame in page.frames:
             try:
-                achou = frame.evaluate("""() => {
-                    const els = Array.from(document.querySelectorAll('a, button, div, span, td, li'));
-                    const alvo = els.find(e => e.textContent && e.textContent.trim().toLowerCase().includes('produtos p'));
-                    if (alvo) { alvo.click(); return true; }
-                    return false;
+                frame.evaluate("""() => {
+                    const els = Array.from(document.querySelectorAll('a, button, input[type="button"], input[type="submit"], div, span'));
+                    const alvo = els.find(e => {
+                        const txt = (e.textContent || e.value || '').trim().toLowerCase();
+                        return txt === 'mapa' || txt === 'gerar' || txt === 'visualizar' || txt === 'ok';
+                    });
+                    if (alvo) alvo.click();
                 }""")
-                if achou:
-                    info_debug += "clicou_produtos | "
-                    break
             except Exception:
-                continue
+                pass
 
-        page.wait_for_timeout(4000)
-
-        for p_aberta in context.pages:
-            for frame in p_aberta.frames:
-                try:
-                    achou_cappi = frame.evaluate("""() => {
-                        const els = Array.from(document.querySelectorAll('a, button, div, span, td, li'));
-                        const alvo = els.find(e => e.textContent && (
-                            e.textContent.toLowerCase().includes('cappi') ||
-                            (e.getAttribute('onclick') || '').includes('611') ||
-                            (e.getAttribute('href') || '').includes('611')
-                        ));
-                        if (alvo) { alvo.click(); return true; }
-                        return false;
-                    }""")
-                    if achou_cappi:
-                        info_debug += "clicou_cappi | "
-                        break
-                except Exception:
-                    continue
-
-        page.wait_for_timeout(8000)
+        page.wait_for_timeout(6000)
 
         if not url_encontrada:
-            todas_imgs = []
             for p_aberta in context.pages:
                 for frame in p_aberta.frames:
                     try:
                         srcs = frame.evaluate("() => Array.from(document.querySelectorAll('img')).map(i => i.src)")
-                        todas_imgs.extend(srcs)
                         for s in srcs:
                             if ("saisp-temp" in s or "P611" in s or "temp-images" in s) and ".png" in s:
                                 url_encontrada = s
                                 break
                     except Exception:
                         continue
-            info_debug += "imgs_vistas=" + str(len(todas_imgs))
 
         browser.close()
-    return url_encontrada, info_debug
+    return url_encontrada, todas_urls_png[-5:]
 
 def limpar_fundo_radar(img_bytes):
     img = Image.open(BytesIO(img_bytes)).convert("RGBA")
@@ -110,13 +93,13 @@ def limpar_fundo_radar(img_bytes):
 
 def main():
     os.makedirs("saida", exist_ok=True)
-    url_png, debug = None, ""
+    url_png, ultimas_pngs = None, []
     sucesso = False
 
     try:
-        url_png, debug = capturar_url_imagem_real()
-    except Exception as e:
-        debug = str(e)[:150]
+        url_png, ultimas_pngs = capturar_url_imagem_real()
+    except Exception:
+        pass
 
     if url_png:
         try:
@@ -125,15 +108,15 @@ def main():
                 img_limpa = limpar_fundo_radar(resp.content)
                 img_limpa.save("saida/ponte_nova.png", "PNG")
                 sucesso = True
-        except Exception as e:
-            debug += " | erro_download: " + str(e)[:100]
+        except Exception:
+            pass
 
     status = {
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
         "radar": "Ponte Nova - Salesopolis/SP (DAEE/SAISP P611)",
         "bounds": BOUNDS_PONTE_NOVA,
         "url_origem": url_png,
-        "debug": debug,
+        "ultimas_pngs": ultimas_pngs,
         "imagem": "saida/ponte_nova.png" if sucesso else None,
         "status": "ativo" if sucesso else "aguardando_imagem"
     }
