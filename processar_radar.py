@@ -29,17 +29,46 @@ def capturar_url_imagem_real():
                 url_encontrada = u
 
         page.on("response", interceptar_resposta)
-        page.goto(BASE_SAISP + "/", wait_until="domcontentloaded", timeout=30000)
+        page.goto(BASE_SAISP + "/", wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(2000)
-        info_debug = page.title()
 
-        try:
-            page.get_by_text("Produtos Públicos", exact=False).first.click(timeout=5000)
-            page.wait_for_timeout(3000)
-            page.get_by_text("Radar CAPPI", exact=False).first.click(timeout=5000)
-            page.wait_for_timeout(5000)
-        except Exception as e:
-            info_debug += " | erro_clique: " + str(e)[:120]
+        # Clica via JS em qualquer elemento contendo "Produtos" em qualquer frame
+        for frame in page.frames:
+            try:
+                achou = frame.evaluate("""() => {
+                    const els = Array.from(document.querySelectorAll('a, button, div, span, td, li'));
+                    const alvo = els.find(e => e.textContent && e.textContent.trim().toLowerCase().includes('produtos p'));
+                    if (alvo) { alvo.click(); return true; }
+                    return false;
+                }""")
+                if achou:
+                    info_debug += "clicou_produtos | "
+                    break
+            except Exception:
+                continue
+
+        page.wait_for_timeout(4000)
+
+        # Clica via JS no produto CAPPI / 611 em qualquer frame
+        for frame in page.frames:
+            try:
+                achou_cappi = frame.evaluate("""() => {
+                    const els = Array.from(document.querySelectorAll('a, button, div, span, td, li'));
+                    const alvo = els.find(e => e.textContent && (
+                        e.textContent.toLowerCase().includes('cappi') ||
+                        (e.getAttribute('onclick') || '').includes('611') ||
+                        (e.getAttribute('href') || '').includes('611')
+                    ));
+                    if (alvo) { alvo.click(); return true; }
+                    return false;
+                }""")
+                if achou_cappi:
+                    info_debug += "clicou_cappi | "
+                    break
+            except Exception:
+                continue
+
+        page.wait_for_timeout(5000)
 
         if not url_encontrada:
             for frame in page.frames:
