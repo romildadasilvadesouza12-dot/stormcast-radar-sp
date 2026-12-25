@@ -10,15 +10,15 @@ BOUNDS_PONTE_NOVA = [[-25.75, -48.32], [-21.43, -43.62]]
 
 DOMINIO_SAISP = ".".join(["www", "saisp", "br"])
 BASE_SAISP = "https://" + DOMINIO_SAISP
-URL_ENTRADA = BASE_SAISP + "/produtos_publicos/"
-URL_PROCESSO = BASE_SAISP + "/geral/processo.jsp?USERID=Publico&PRODUTO=611&"
 
 def capturar_url_imagem_real():
     url_encontrada = None
+    info_debug = ""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            locale="pt-BR"
         )
         page = context.new_page()
 
@@ -29,21 +29,28 @@ def capturar_url_imagem_real():
                 url_encontrada = u
 
         page.on("response", interceptar_resposta)
-        page.goto(URL_ENTRADA, wait_until="domcontentloaded", timeout=30000)
+        page.goto(BASE_SAISP + "/", wait_until="domcontentloaded", timeout=30000)
         page.wait_for_timeout(2000)
-        page.goto(URL_PROCESSO, wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(4000)
+        info_debug = page.title()
+
+        try:
+            page.get_by_text("Produtos Públicos", exact=False).first.click(timeout=5000)
+            page.wait_for_timeout(3000)
+            page.get_by_text("Radar CAPPI", exact=False).first.click(timeout=5000)
+            page.wait_for_timeout(5000)
+        except Exception as e:
+            info_debug += " | erro_clique: " + str(e)[:120]
 
         if not url_encontrada:
-            imgs = page.locator("img").all()
-            for img in imgs:
-                src = img.get_attribute("src") or ""
-                if "saisp-temp" in src and ".png" in src:
-                    url_encontrada = src
-                    break
+            for frame in page.frames:
+                for img in frame.locator("img").all():
+                    src = img.get_attribute("src") or ""
+                    if "saisp-temp" in src and ".png" in src:
+                        url_encontrada = src
+                        break
 
         browser.close()
-    return url_encontrada
+    return url_encontrada, info_debug
 
 def limpar_fundo_radar(img_bytes):
     img = Image.open(BytesIO(img_bytes)).convert("RGBA")
@@ -68,13 +75,13 @@ def limpar_fundo_radar(img_bytes):
 
 def main():
     os.makedirs("saida", exist_ok=True)
-    url_png = None
+    url_png, debug = None, ""
     sucesso = False
 
     try:
-        url_png = capturar_url_imagem_real()
-    except Exception:
-        pass
+        url_png, debug = capturar_url_imagem_real()
+    except Exception as e:
+        debug = str(e)[:150]
 
     if url_png:
         try:
@@ -83,14 +90,15 @@ def main():
                 img_limpa = limpar_fundo_radar(resp.content)
                 img_limpa.save("saida/ponte_nova.png", "PNG")
                 sucesso = True
-        except Exception:
-            pass
+        except Exception as e:
+            debug += " | erro_download: " + str(e)[:100]
 
     status = {
         "atualizado_em": datetime.now(timezone.utc).isoformat(),
         "radar": "Ponte Nova - Salesopolis/SP (DAEE/SAISP P611)",
         "bounds": BOUNDS_PONTE_NOVA,
         "url_origem": url_png,
+        "debug": debug,
         "imagem": "saida/ponte_nova.png" if sucesso else None,
         "status": "ativo" if sucesso else "aguardando_imagem"
     }
