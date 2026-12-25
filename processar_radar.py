@@ -10,7 +10,9 @@ BOUNDS_PONTE_NOVA = [[-25.75, -48.32], [-21.43, -43.62]]
 
 DOMINIO_SAISP = ".".join(["www", "saisp", "br"])
 BASE_SAISP = "https://" + DOMINIO_SAISP
-URL_PROCESSO = BASE_SAISP + "/geral/processo.jsp?USERID=Publico&PRODUTO=611&"
+CAMINHO_PROC = "/" + "geral" + "/" + "processo.jsp"
+QUERY_PROC = "?" + "USERID=Publico" + "&" + "PRODUTO=611" + "&"
+URL_PROCESSO = BASE_SAISP + CAMINHO_PROC + QUERY_PROC
 
 def capturar_url_imagem_real():
     url_encontrada = None
@@ -32,27 +34,9 @@ def capturar_url_imagem_real():
                     url_encontrada = u
 
         context.on("response", interceptar_resposta)
-        # 1. Abre a home para pegar sessão válida
         page.goto(BASE_SAISP + "/", wait_until="domcontentloaded", timeout=30000)
         page.wait_for_timeout(1500)
-        # 2. Vai direto para o processo público do produto 611 (Radar CAPPI)
         page.goto(URL_PROCESSO, wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(5000)
-
-        # Se houver botão "Mapa" ou "Gerar" ou "Visualizar", clica nele
-        for frame in page.frames:
-            try:
-                frame.evaluate("""() => {
-                    const els = Array.from(document.querySelectorAll('a, button, input[type="button"], input[type="submit"], div, span'));
-                    const alvo = els.find(e => {
-                        const txt = (e.textContent || e.value || '').trim().toLowerCase();
-                        return txt === 'mapa' || txt === 'gerar' || txt === 'visualizar' || txt === 'ok';
-                    });
-                    if (alvo) alvo.click();
-                }""")
-            except Exception:
-                pass
-
         page.wait_for_timeout(6000)
 
         if not url_encontrada:
