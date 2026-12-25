@@ -1,6 +1,6 @@
 {
-  "atualizado_em": "2026-12-25T13:42:44.753858+00:00",
-  "radar": "Ponte Nova - Salesopolis/SP (DAEE/SAISP)",
+  "atualizado_em": "2026-12-25T14:13:39.774591+00:00",
+  "radar": "Ponte Nova - Salesopolis/SP (DAEE/SAISP P611)",
   "bounds": [
     [
       -25.75,
@@ -11,6 +11,7 @@
       -43.62
     ]
   ],
+  "url_origem": null,
   "imagem": null,
   "status": "aguardando_imagem"
 }
