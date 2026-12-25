@@ -25,14 +25,13 @@ def capturar_url_imagem_real():
         def interceptar_resposta(response):
             nonlocal url_encontrada
             u = response.url
-            if "saisp-temp" in u and u.endswith(".png"):
+            if ("saisp-temp" in u or "saisp_img_P611" in u) and ".png" in u:
                 url_encontrada = u
 
-        page.on("response", interceptar_resposta)
+        context.on("response", interceptar_resposta)
         page.goto(BASE_SAISP + "/", wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(2000)
 
-        # Clica via JS em qualquer elemento contendo "Produtos" em qualquer frame
         for frame in page.frames:
             try:
                 achou = frame.evaluate("""() => {
@@ -49,34 +48,41 @@ def capturar_url_imagem_real():
 
         page.wait_for_timeout(4000)
 
-        # Clica via JS no produto CAPPI / 611 em qualquer frame
-        for frame in page.frames:
-            try:
-                achou_cappi = frame.evaluate("""() => {
-                    const els = Array.from(document.querySelectorAll('a, button, div, span, td, li'));
-                    const alvo = els.find(e => e.textContent && (
-                        e.textContent.toLowerCase().includes('cappi') ||
-                        (e.getAttribute('onclick') || '').includes('611') ||
-                        (e.getAttribute('href') || '').includes('611')
-                    ));
-                    if (alvo) { alvo.click(); return true; }
-                    return false;
-                }""")
-                if achou_cappi:
-                    info_debug += "clicou_cappi | "
-                    break
-            except Exception:
-                continue
+        for p_aberta in context.pages:
+            for frame in p_aberta.frames:
+                try:
+                    achou_cappi = frame.evaluate("""() => {
+                        const els = Array.from(document.querySelectorAll('a, button, div, span, td, li'));
+                        const alvo = els.find(e => e.textContent && (
+                            e.textContent.toLowerCase().includes('cappi') ||
+                            (e.getAttribute('onclick') || '').includes('611') ||
+                            (e.getAttribute('href') || '').includes('611')
+                        ));
+                        if (alvo) { alvo.click(); return true; }
+                        return false;
+                    }""")
+                    if achou_cappi:
+                        info_debug += "clicou_cappi | "
+                        break
+                except Exception:
+                    continue
 
-        page.wait_for_timeout(5000)
+        page.wait_for_timeout(8000)
 
         if not url_encontrada:
-            for frame in page.frames:
-                for img in frame.locator("img").all():
-                    src = img.get_attribute("src") or ""
-                    if "saisp-temp" in src and ".png" in src:
-                        url_encontrada = src
-                        break
+            todas_imgs = []
+            for p_aberta in context.pages:
+                for frame in p_aberta.frames:
+                    try:
+                        srcs = frame.evaluate("() => Array.from(document.querySelectorAll('img')).map(i => i.src)")
+                        todas_imgs.extend(srcs)
+                        for s in srcs:
+                            if ("saisp-temp" in s or "P611" in s or "temp-images" in s) and ".png" in s:
+                                url_encontrada = s
+                                break
+                    except Exception:
+                        continue
+            info_debug += "imgs_vistas=" + str(len(todas_imgs))
 
         browser.close()
     return url_encontrada, info_debug
