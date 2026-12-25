@@ -16,8 +16,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Instalar bibliotecas
-        run: pip install requests pillow
+      - name: Instalar bibliotecas e navegador
+        run: |
+          pip install requests pillow playwright
+          playwright install chromium
       - name: Rodar processamento
         run: python processar_radar.py
       - name: Salvar resultado
