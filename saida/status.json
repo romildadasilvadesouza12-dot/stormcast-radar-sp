@@ -1,5 +1,5 @@
 {
-  "atualizado_em": "2026-12-29T17:30:53.015197+00:00",
+  "atualizado_em": "2026-12-29T18:14:12.474618+00:00",
   "radar": "Ponte Nova - Salesopolis/SP (DAEE/SAISP P611)",
   "bounds": [
     [
@@ -13,7 +13,7 @@
   ],
   "url_origem": null,
   "debug_imgs": [],
-  "erro": "Page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://www.saisp.br/\", waiting until \"domcontentloaded\"\n",
+  "erro": null,
   "imagem": null,
   "status": "aguardando_imagem"
 }
